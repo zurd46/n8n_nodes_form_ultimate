@@ -473,15 +473,10 @@ export class FormUltimate implements INodeType {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
 
+            // Start the workflow ONLY on POST (Submission)
+            // For GET (View), we just serve the content and don't start an execution
             return {
-                workflowData: [
-                    [{
-                        json: {
-                            message: "Form requested",
-                            method: "GET"
-                        }
-                    }]
-                ],
+                workflowData: undefined,
                 noWebhookResponse: true,
             };
         }

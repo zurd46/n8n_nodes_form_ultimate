@@ -456,14 +456,7 @@ class FormUltimate {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
             return {
-                workflowData: [
-                    [{
-                            json: {
-                                message: "Form requested",
-                                method: "GET"
-                            }
-                        }]
-                ],
+                workflowData: undefined,
                 noWebhookResponse: true,
             };
         }
