@@ -331,17 +331,23 @@ export class FormUltimate implements INodeType {
                     } else if (field.type === 'select') {
                         html += `<select id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''}>`;
                         const options = (field.options as IDataObject)?.option as IDataObject[] || [];
-                        html += options.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('');
+                        html += options.map(opt => {
+                            const val = (opt.value as string || '').replace(/"/g, '&quot;');
+                            return `<option value="${val}">${opt.label}</option>`;
+                        }).join('');
                         html += `</select>`;
                     } else if (field.type === 'radio') {
                         const options = (field.options as IDataObject)?.option as IDataObject[] || [];
                         html += `<div class="radio-group" style="display: flex; flex-direction: column; gap: 8px;">`;
-                        html += options.map((opt, idx) => `
-                        <div class="radio-option" style="display: flex; align-items: center; gap: 8px;">
-                            <input type="radio" id="${field.name}_${idx}" name="${field.name}" value="${opt.value}" ${field.required && idx === 0 ? 'required' : ''} style="width: auto; margin: 0;">
-                            <label for="${field.name}_${idx}" style="display:inline;font-weight:normal;margin:0;">${opt.label}</label>
-                        </div>
-                        `).join('');
+                        html += options.map((opt, idx) => {
+                            const val = (opt.value as string || '').replace(/"/g, '&quot;');
+                            return `
+                            <div class="radio-option" style="display: flex; align-items: center; gap: 8px;">
+                                <input type="radio" id="${field.name}_${idx}" name="${field.name}" value="${val}" ${field.required && idx === 0 ? 'required' : ''} style="width: auto; margin: 0;">
+                                <label for="${field.name}_${idx}" style="display:inline;font-weight:normal;margin:0;">${opt.label}</label>
+                            </div>
+                            `;
+                        }).join('');
                         html += `</div>`;
                     } else {
                         html += `<input type="${field.type}" id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${placeholder}>`;
@@ -365,7 +371,8 @@ export class FormUltimate implements INodeType {
         // Handle POST Request (Form Submission)
         if (req.method === 'POST') {
             const binaryData: IBinaryKeyData = {};
-            const bodyData = req.body as IDataObject;
+            // Ensure bodyData is a plain object to avoid prototype issues
+            const bodyData = JSON.parse(JSON.stringify(req.body || {})) as IDataObject;
 
             // Map Files to Binary Data
             if ((req as any).files) {

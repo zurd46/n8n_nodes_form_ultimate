@@ -316,18 +316,24 @@ class FormUltimate {
                     else if (field.type === 'select') {
                         html += `<select id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''}>`;
                         const options = ((_a = field.options) === null || _a === void 0 ? void 0 : _a.option) || [];
-                        html += options.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('');
+                        html += options.map(opt => {
+                            const val = (opt.value || '').replace(/"/g, '&quot;');
+                            return `<option value="${val}">${opt.label}</option>`;
+                        }).join('');
                         html += `</select>`;
                     }
                     else if (field.type === 'radio') {
                         const options = ((_b = field.options) === null || _b === void 0 ? void 0 : _b.option) || [];
                         html += `<div class="radio-group" style="display: flex; flex-direction: column; gap: 8px;">`;
-                        html += options.map((opt, idx) => `
-                        <div class="radio-option" style="display: flex; align-items: center; gap: 8px;">
-                            <input type="radio" id="${field.name}_${idx}" name="${field.name}" value="${opt.value}" ${field.required && idx === 0 ? 'required' : ''} style="width: auto; margin: 0;">
-                            <label for="${field.name}_${idx}" style="display:inline;font-weight:normal;margin:0;">${opt.label}</label>
-                        </div>
-                        `).join('');
+                        html += options.map((opt, idx) => {
+                            const val = (opt.value || '').replace(/"/g, '&quot;');
+                            return `
+                            <div class="radio-option" style="display: flex; align-items: center; gap: 8px;">
+                                <input type="radio" id="${field.name}_${idx}" name="${field.name}" value="${val}" ${field.required && idx === 0 ? 'required' : ''} style="width: auto; margin: 0;">
+                                <label for="${field.name}_${idx}" style="display:inline;font-weight:normal;margin:0;">${opt.label}</label>
+                            </div>
+                            `;
+                        }).join('');
                         html += `</div>`;
                     }
                     else {
@@ -347,7 +353,7 @@ class FormUltimate {
         }
         if (req.method === 'POST') {
             const binaryData = {};
-            const bodyData = req.body;
+            const bodyData = JSON.parse(JSON.stringify(req.body || {}));
             if (req.files) {
                 const files = req.files;
                 Object.keys(files).forEach(key => {
