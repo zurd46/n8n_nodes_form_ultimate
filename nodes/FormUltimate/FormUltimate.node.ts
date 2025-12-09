@@ -455,6 +455,7 @@ export class FormUltimate implements INodeType {
                         },
                     ]
                 ],
+                noWebhookResponse: true,
             };
         }
 
