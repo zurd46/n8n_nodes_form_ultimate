@@ -459,12 +459,12 @@ class FormUltimate {
                 workflowData: [
                     [{
                             json: {
-                                message: "Form rendered successfully",
+                                message: "Form rendered",
+                                method: "GET",
                                 timestamp: new Date().toISOString()
                             }
                         }]
                 ],
-                noWebhookResponse: true,
             };
         }
         if (req.method === 'POST') {

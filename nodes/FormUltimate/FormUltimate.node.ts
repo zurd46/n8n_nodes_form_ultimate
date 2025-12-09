@@ -473,19 +473,19 @@ export class FormUltimate implements INodeType {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
 
-            // Start the workflow ONLY on POST (Submission)
-            // For GET (View), we serve the content.
-            // Note: n8n requires valid workflowData to complete the execution log successfully.
+            // We MUST return data to start the workflow, otherwise n8n throws "Workflow could not be started"
+            // if it expects an execution. Even if we handled the response, the Trigger node interface usually expects to trigger.
+            // Users can use an IF node to filter method === 'GET' if they don't want the workflow to continue.
             return {
                 workflowData: [
                     [{
                         json: {
-                            message: "Form rendered successfully",
+                            message: "Form rendered",
+                            method: "GET",
                             timestamp: new Date().toISOString()
                         }
                     }]
                 ],
-                noWebhookResponse: true,
             };
         }
 
