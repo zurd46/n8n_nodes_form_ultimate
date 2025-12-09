@@ -423,7 +423,7 @@ class FormUltimate {
                  `;
                 for (const field of fields) {
                     html += `<div class="form-group">`;
-                    html += `<label for="${field.name}">${field.label} <span style="color: #9ca3af; font-weight: normal; font-size: 0.85em; margin-left: 4px;">(${field.name})</span></label>`;
+                    html += `<label for="${field.name}">${field.label}</label>`;
                     const placeholder = field.placeholder ? `placeholder="${field.placeholder}"` : '';
                     if (field.type === 'textarea') {
                         html += `<textarea id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${placeholder}></textarea>`;
