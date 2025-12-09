@@ -292,30 +292,135 @@ export class FormUltimate implements INodeType {
                 const desc = this.getNodeParameter('formDescription') as string;
                 const customCss = this.getNodeParameter('customCss') as string;
 
-                html = `<!DOCTYPE html>
-                 <html>
-                 <head>
-                 <title>${title}</title>
-                 <meta charset="utf-8">
-                 <meta name="viewport" content="width=device-width, initial-scale=1">
-                 <style>
-                     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; padding: 40px; background-color: #f4f4f9; color: #333; }
-                     form { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-                     h1 { margin-top: 0; color: #ea4b71; }
-                     .description { margin-bottom: 20px; color: #666; }
-                     .form-group { margin-bottom: 20px; }
-                     label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.95em; color: #555; }
-                     input, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; font-size: 16px; transition: border-color 0.3s; }
-                     input:focus, textarea:focus { border-color: #ea4b71; outline: none; }
-                     button { width: 100%; padding: 12px; background: #ea4b71; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.3s; }
-                     button:hover { background: #d63d64; }
-                     ${customCss}
-                 </style>
-                 </head>
-                 <body>
-                 <form method="POST" enctype="multipart/form-data">
-                     <h1>${title}</h1>
-                     ${desc ? `<p class="description">${desc}</p>` : ''}
+                let html = `<!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>${title}</title>
+                    <style>
+                        :root {
+                            --primary-color: #2563eb;
+                            --primary-hover: #1d4ed8;
+                            --bg-color: #f3f4f6;
+                            --card-bg: #ffffff;
+                            --text-main: #1f2937;
+                            --text-muted: #6b7280;
+                            --border-color: #d1d5db;
+                            --input-ring: rgba(37, 99, 235, 0.2);
+                        }
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                            background-color: var(--bg-color);
+                            color: var(--text-main);
+                            display: flex;
+                            justify-content: center;
+                            align-items: center;
+                            min-height: 100vh;
+                            margin: 0;
+                            padding: 20px;
+                        }
+                        .container {
+                            background: var(--card-bg);
+                            padding: 2.5rem;
+                            border-radius: 16px;
+                            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+                            width: 100%;
+                            max-width: 500px;
+                        }
+                        h1 {
+                            font-size: 1.875rem;
+                            font-weight: 700;
+                            margin-bottom: 0.5rem;
+                            color: #111827;
+                            text-align: center;
+                        }
+                        p.description {
+                            color: var(--text-muted);
+                            text-align: center;
+                            margin-bottom: 2rem;
+                            line-height: 1.5;
+                        }
+                        .form-group {
+                            margin-bottom: 1.25rem;
+                        }
+                        label {
+                            display: block;
+                            font-size: 0.875rem;
+                            font-weight: 500;
+                            margin-bottom: 0.5rem;
+                            color: #374151;
+                        }
+                        input[type="text"], input[type="password"], input[type="email"], input[type="number"], 
+                        input[type="date"], input[type="file"], select, textarea {
+                            width: 100%;
+                            padding: 0.75rem 1rem;
+                            border: 1px solid var(--border-color);
+                            border-radius: 8px;
+                            font-size: 0.95rem;
+                            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+                            background-color: #fff;
+                            box-sizing: border-box;
+                        }
+                        input:focus, select:focus, textarea:focus {
+                            outline: none;
+                            border-color: var(--primary-color);
+                            box-shadow: 0 0 0 3px var(--input-ring);
+                        }
+                        textarea {
+                            min-height: 100px;
+                            resize: vertical;
+                        }
+                        button[type="submit"] {
+                            width: 100%;
+                            padding: 0.875rem;
+                            background-color: var(--primary-color);
+                            color: white;
+                            border: none;
+                            border-radius: 8px;
+                            font-size: 1rem;
+                            font-weight: 600;
+                            cursor: pointer;
+                            transition: background-color 0.2s;
+                            margin-top: 1rem;
+                        }
+                        button[type="submit"]:hover {
+                            background-color: var(--primary-hover);
+                        }
+                        .radio-group {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 0.75rem;
+                            padding: 0.5rem;
+                            border: 1px solid #e5e7eb;
+                            border-radius: 8px;
+                        }
+                        .radio-option {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                            cursor: pointer;
+                        }
+                        .radio-option input[type="radio"] {
+                            margin: 0;
+                            width: 1.1em;
+                            height: 1.1em;
+                            accent-color: var(--primary-color);
+                            cursor: pointer;
+                        }
+                        .radio-option label {
+                            margin: 0;
+                            font-weight: 400;
+                            cursor: pointer;
+                        }
+                        ${customCss}
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <form method="POST" enctype="multipart/form-data">
+                            <h1>${title}</h1>
+                            ${desc ? `<p class="description">${desc}</p>` : ''}
                  `;
 
                 for (const field of fields) {
@@ -355,8 +460,8 @@ export class FormUltimate implements INodeType {
                     html += `</div>`;
                 }
 
-                html += `<button type="submit">Submit</button>`;
-                html += `</form></body></html>`;
+                html += `<button type="submit">Submit Request</button>`;
+                html += `</form></div></body></html>`;
             }
 
             const res = this.getResponseObject();
@@ -494,20 +599,69 @@ export class FormUltimate implements INodeType {
                 // Wrap message in simple HTML styling matching the form
                 const title = this.getNodeParameter('formTitle') as string;
                 const responseBody = `<!DOCTYPE html>
-                 <html>
+                 <html lang="en">
                  <head>
                     <title>${title} - Submitted</title>
                     <meta charset="utf-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1">
                     <style>
-                        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; padding: 40px; background-color: #f4f4f9; color: #333; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-                        .container { max-width: 600px; background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-                        h3 { color: #ea4b71; margin-top: 0; }
+                        body { 
+                            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; 
+                            background-color: #f3f4f6; 
+                            color: #1f2937; 
+                            display: flex; 
+                            justify-content: center; 
+                            align-items: center; 
+                            min-height: 100vh; 
+                            margin: 0; 
+                            padding: 20px;
+                        }
+                        .container { 
+                            background: white; 
+                            padding: 3rem; 
+                            border-radius: 16px; 
+                            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); 
+                            text-align: center; 
+                            max-width: 480px; 
+                            width: 100%; 
+                        }
+                        .icon-container {
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            width: 64px;
+                            height: 64px;
+                            background-color: #d1fae5;
+                            border-radius: 50%;
+                            margin-bottom: 1.5rem;
+                        }
+                        .icon-success {
+                            color: #059669;
+                            width: 32px;
+                            height: 32px;
+                        }
+                        h2 { 
+                            color: #111827; 
+                            margin-top: 0; 
+                            margin-bottom: 1rem;
+                            font-size: 1.5rem;
+                        }
+                        p {
+                            color: #6b7280;
+                            line-height: 1.6;
+                            margin: 0;
+                        }
                     </style>
                  </head>
                  <body>
                     <div class="container">
-                        ${msg}
+                        <div class="icon-container">
+                            <svg class="icon-success" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                        <h2>Submission Successful</h2>
+                        <p>${msg}</p>
                     </div>
                  </body>
                  </html>`;

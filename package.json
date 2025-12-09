@@ -1,6 +1,6 @@
 {
     "name": "@zurdai/n8n-nodes-form-ultimate",
-    "version": "1.0.12",
+    "version": "1.0.13",
     "description": "Enhanced Form Node for n8n with multi-file upload and custom HTML support",
     "main": "dist/nodes/FormUltimate/FormUltimate.node.js",
     "scripts": {
