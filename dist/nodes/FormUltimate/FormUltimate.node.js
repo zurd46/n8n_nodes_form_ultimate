@@ -419,7 +419,10 @@ class FormUltimate {
                 workflowData: [
                     [
                         {
-                            json: bodyData,
+                            json: {
+                                ...bodyData,
+                                submittedAt: new Date().toISOString(),
+                            },
                             binary: Object.keys(binaryData).length ? binaryData : undefined,
                         },
                     ]
