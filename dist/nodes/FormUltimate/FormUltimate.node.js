@@ -465,6 +465,7 @@ class FormUltimate {
                             }
                         }]
                 ],
+                noWebhookResponse: true,
             };
         }
         if (req.method === 'POST') {
