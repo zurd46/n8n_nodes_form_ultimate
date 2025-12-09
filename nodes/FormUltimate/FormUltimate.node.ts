@@ -48,7 +48,22 @@ export class FormUltimate implements INodeType {
                 required: true,
             },
             {
-                displayName: 'Form Mode',
+                displayName: 'Custom CSS',
+                name: 'customCss',
+                type: 'string',
+                typeOptions: {
+                    rows: 5,
+                },
+                default: '',
+                description: 'Add custom CSS to style the form',
+                displayOptions: {
+                    show: {
+                        formMode: ['builder'],
+                    },
+                },
+            },
+            {
+                displayName: 'Response Type',
                 name: 'formMode',
                 type: 'options',
                 options: [
@@ -77,20 +92,6 @@ export class FormUltimate implements INodeType {
                 name: 'formDescription',
                 type: 'string',
                 default: '',
-                displayOptions: { show: { formMode: ['standard'] } },
-            },
-            {
-                displayName: 'Custom CSS',
-                name: 'customCss',
-                type: 'string',
-                typeOptions: {
-                    editor: 'code',
-                    // @ts-ignore
-                    editorLanguage: 'css',
-                    rows: 5
-                },
-                default: '',
-                description: 'Add custom CSS to style the standard form',
                 displayOptions: { show: { formMode: ['standard'] } },
             },
             {
@@ -292,7 +293,7 @@ export class FormUltimate implements INodeType {
                 const desc = this.getNodeParameter('formDescription') as string;
                 const customCss = this.getNodeParameter('customCss') as string;
 
-                let html = `<!DOCTYPE html>
+                html = `<!DOCTYPE html>
                 <html lang="en">
                 <head>
                     <meta charset="UTF-8">
@@ -425,12 +426,14 @@ export class FormUltimate implements INodeType {
 
                 for (const field of fields) {
                     html += `<div class="form-group">`;
-                    html += `<label for="${field.name}">${field.label}</label>`;
+                    // Show label with system name in muted gray
+                    html += `<label for="${field.name}">${field.label} <span style="color: #9ca3af; font-weight: normal; font-size: 0.85em; margin-left: 4px;">(${field.name})</span></label>`;
                     const placeholder = field.placeholder ? `placeholder="${field.placeholder}"` : '';
 
                     if (field.type === 'textarea') {
                         html += `<textarea id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${placeholder}></textarea>`;
                     } else if (field.type === 'file') {
+                        // FIX: Ensure 'multiple' attribute is rendered if allowing multiple files
                         const multiple = field.multiple ? 'multiple' : '';
                         html += `<input type="file" id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${multiple}>`;
                     } else if (field.type === 'select') {
@@ -460,7 +463,9 @@ export class FormUltimate implements INodeType {
                     html += `</div>`;
                 }
 
-                html += `<button type="submit">Submit Request</button>`;
+                const submitText = this.getNodeParameter('submitButtonText', 'Submit') as string;
+
+                html += `<button type="submit">${submitText}</button>`;
                 html += `</form></div></body></html>`;
             }
 
@@ -469,6 +474,14 @@ export class FormUltimate implements INodeType {
             res.status(200).send(html);
 
             return {
+                workflowData: [
+                    [{
+                        json: {
+                            message: "Form requested",
+                            method: "GET"
+                        }
+                    }]
+                ],
                 noWebhookResponse: true,
             };
         }
