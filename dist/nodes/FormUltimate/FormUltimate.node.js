@@ -353,63 +353,89 @@ class FormUltimate {
         }
         if (req.method === 'POST') {
             const binaryData = {};
-            const formData = JSON.parse(JSON.stringify(req.body || {}));
+            let formData = JSON.parse(JSON.stringify(req.body || {}));
             const filesData = {};
+            const processFile = (key, file, index = 0, total = 1) => {
+                let binaryKey = key;
+                if (total > 1) {
+                    binaryKey = `${key}_${index}`;
+                }
+                const filePath = file.path || file.filepath;
+                const originalName = file.originalname || file.originalFilename || file.name;
+                const mimeType = file.mimetype || file.mimeType || 'application/octet-stream';
+                let data = '';
+                let mtime = new Date().toISOString();
+                if (file.buffer) {
+                    data = file.buffer.toString('base64');
+                }
+                else if (filePath) {
+                    try {
+                        const buffer = fs.readFileSync(filePath);
+                        data = buffer.toString('base64');
+                        const stats = fs.statSync(filePath);
+                        mtime = stats.mtime.toISOString();
+                    }
+                    catch (error) {
+                        console.error(`Could not read file ${filePath}`, error);
+                    }
+                }
+                if (data) {
+                    binaryData[binaryKey] = {
+                        data,
+                        mimeType,
+                        fileName: originalName,
+                    };
+                }
+                return {
+                    size: file.size,
+                    filepath: filePath,
+                    newFilename: file.filename || file.newFilename,
+                    mimetype: mimeType,
+                    mtime: mtime,
+                    originalFilename: originalName,
+                    binaryKey: binaryKey
+                };
+            };
             if (req.files) {
                 const files = req.files;
                 Object.keys(files).forEach(key => {
                     const fileOrList = files[key];
                     const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
-                    const fileInfos = fileList.map((file) => {
-                        let mtime = new Date().toISOString();
-                        try {
-                            if (file.path) {
-                                const stats = fs.statSync(file.path);
-                                mtime = stats.mtime.toISOString();
-                            }
-                        }
-                        catch (e) { }
-                        return {
-                            size: file.size,
-                            filepath: file.path,
-                            newFilename: file.filename,
-                            mimetype: file.mimetype,
-                            mtime: mtime,
-                            originalFilename: file.originalname
-                        };
-                    });
+                    const fileInfos = fileList.map((file, index) => processFile(key, file, index, fileList.length));
                     if (fileList.length === 1) {
                         filesData[key] = fileInfos[0];
                     }
                     else {
                         filesData[key] = fileInfos;
                     }
-                    fileList.forEach((file, index) => {
-                        let binaryKey = key;
-                        if (fileList.length > 1) {
-                            binaryKey = `${key}_${index}`;
-                        }
-                        let data = '';
-                        if (file.buffer) {
-                            data = file.buffer.toString('base64');
-                        }
-                        else if (file.path) {
-                            try {
-                                const buffer = fs.readFileSync(file.path);
-                                data = buffer.toString('base64');
-                            }
-                            catch (error) {
-                                console.error(`Could not read file ${file.path}`, error);
-                            }
-                        }
-                        binaryData[binaryKey] = {
-                            data,
-                            mimeType: file.mimetype,
-                            fileName: file.originalname,
-                        };
-                    });
                 });
             }
+            if (formData.files && typeof formData.files === 'object' && !Array.isArray(formData.files)) {
+                const bodyFiles = formData.files;
+                Object.keys(bodyFiles).forEach(key => {
+                    const fileOrList = bodyFiles[key];
+                    const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
+                    const fileInfos = fileList.map((file, index) => processFile(key, file, index, fileList.length));
+                    if (fileList.length === 1) {
+                        filesData[key] = fileInfos[0];
+                    }
+                    else {
+                        filesData[key] = fileInfos;
+                    }
+                });
+                delete formData.files;
+            }
+            if (formData.data && typeof formData.data === 'object' && !Array.isArray(formData.data)) {
+                formData = formData.data;
+            }
+            Object.keys(formData).forEach(key => {
+                const val = formData[key];
+                if (val && typeof val === 'object' && (val.filepath || val.path) && (val.originalFilename || val.originalname)) {
+                    const info = processFile(key, val);
+                    filesData[key] = info;
+                    delete formData[key];
+                }
+            });
             const responseType = this.getNodeParameter('responseType');
             const res = this.getResponseObject();
             if (responseType === 'redirect') {

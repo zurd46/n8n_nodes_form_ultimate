@@ -371,71 +371,113 @@ export class FormUltimate implements INodeType {
         // Handle POST Request (Form Submission)
         if (req.method === 'POST') {
             const binaryData: IBinaryKeyData = {};
-            // 1. DATA: Text fields from body
-            const formData = JSON.parse(JSON.stringify(req.body || {})) as IDataObject;
+            let formData = JSON.parse(JSON.stringify(req.body || {})) as IDataObject;
             const filesData: IDataObject = {};
 
-            // 2. FILES: Process files and build metadata
+            // Helper to process a file item
+            const processFile = (key: string, file: any, index: number = 0, total: number = 1) => {
+                let binaryKey = key;
+                if (total > 1) {
+                    binaryKey = `${key}_${index}`;
+                }
+
+                // Standardize properties
+                const filePath = file.path || file.filepath;
+                const originalName = file.originalname || file.originalFilename || file.name;
+                const mimeType = file.mimetype || file.mimeType || 'application/octet-stream';
+
+                let data = '';
+                let mtime = new Date().toISOString();
+
+                if (file.buffer) {
+                    data = file.buffer.toString('base64');
+                } else if (filePath) {
+                    try {
+                        const buffer = fs.readFileSync(filePath);
+                        data = buffer.toString('base64');
+                        const stats = fs.statSync(filePath);
+                        mtime = stats.mtime.toISOString();
+                    } catch (error) {
+                        console.error(`Could not read file ${filePath}`, error);
+                    }
+                }
+
+                // Add to Binary Data
+                if (data) {
+                    binaryData[binaryKey] = {
+                        data,
+                        mimeType,
+                        fileName: originalName,
+                    };
+                }
+
+                return {
+                    size: file.size,
+                    filepath: filePath,
+                    newFilename: file.filename || file.newFilename,
+                    mimetype: mimeType,
+                    mtime: mtime,
+                    originalFilename: originalName,
+                    binaryKey: binaryKey // Helpful hint for users
+                };
+            };
+
+            // 1. Process req.files (Standard Multipart)
             if ((req as any).files) {
                 const files = (req as any).files;
-
                 Object.keys(files).forEach(key => {
                     const fileOrList = files[key];
                     const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
 
-                    // Map file metadata for JSON output
-                    const fileInfos = fileList.map((file: any) => {
-                        let mtime = new Date().toISOString();
-                        try {
-                            if (file.path) {
-                                const stats = fs.statSync(file.path);
-                                mtime = stats.mtime.toISOString();
-                            }
-                        } catch (e) { }
-
-                        return {
-                            size: file.size,
-                            filepath: file.path,
-                            newFilename: file.filename,
-                            mimetype: file.mimetype,
-                            mtime: mtime,
-                            originalFilename: file.originalname
-                        };
-                    });
+                    const fileInfos = fileList.map((file: any, index: number) =>
+                        processFile(key, file, index, fileList.length)
+                    );
 
                     if (fileList.length === 1) {
                         filesData[key] = fileInfos[0];
                     } else {
                         filesData[key] = fileInfos;
                     }
-
-                    // Map to Binary Data for n8n
-                    fileList.forEach((file: any, index: number) => {
-                        let binaryKey = key;
-                        if (fileList.length > 1) {
-                            binaryKey = `${key}_${index}`;
-                        }
-
-                        let data = '';
-                        if (file.buffer) {
-                            data = file.buffer.toString('base64');
-                        } else if (file.path) {
-                            try {
-                                const buffer = fs.readFileSync(file.path);
-                                data = buffer.toString('base64');
-                            } catch (error) {
-                                console.error(`Could not read file ${file.path}`, error);
-                            }
-                        }
-
-                        binaryData[binaryKey] = {
-                            data,
-                            mimeType: file.mimetype,
-                            fileName: file.originalname,
-                        };
-                    });
                 });
             }
+
+            // 2. Scan req.body to see if we have nested 'files' or 'data' properties that need hoisting
+            // Logic: If formData contains 'files' as an object, iterate it and process as files associated with their keys.
+            if (formData.files && typeof formData.files === 'object' && !Array.isArray(formData.files)) {
+                const bodyFiles = formData.files as IDataObject;
+                Object.keys(bodyFiles).forEach(key => {
+                    const fileOrList = bodyFiles[key];
+                    const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
+
+                    const fileInfos = fileList.map((file: any, index: number) =>
+                        processFile(key, file, index, fileList.length)
+                    );
+
+                    if (fileList.length === 1) {
+                        filesData[key] = fileInfos[0];
+                    } else {
+                        filesData[key] = fileInfos;
+                    }
+                });
+                delete formData.files; // processed
+            }
+
+            // Logic: If formData has a 'data' key that holds the fields, hoist it
+            if (formData.data && typeof formData.data === 'object' && !Array.isArray(formData.data)) {
+                formData = formData.data as IDataObject;
+            }
+
+            // Cleanup: The loop below is a fallback for finding loose file objects in the root of formData
+            // that weren't inside a 'files' container.
+            Object.keys(formData).forEach(key => {
+                const val = formData[key] as any;
+                // Check if value looks like our file metadata
+                if (val && typeof val === 'object' && (val.filepath || val.path) && (val.originalFilename || val.originalname)) {
+                    const info = processFile(key, val);
+                    filesData[key] = info;
+                    delete formData[key];
+                }
+            });
 
             // Prepare Response
             const responseType = this.getNodeParameter('responseType') as string;
