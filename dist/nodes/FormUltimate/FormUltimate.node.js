@@ -456,7 +456,14 @@ class FormUltimate {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
             return {
-                workflowData: undefined,
+                workflowData: [
+                    [{
+                            json: {
+                                message: "Form rendered successfully",
+                                timestamp: new Date().toISOString()
+                            }
+                        }]
+                ],
                 noWebhookResponse: true,
             };
         }

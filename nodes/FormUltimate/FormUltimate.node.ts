@@ -474,9 +474,17 @@ export class FormUltimate implements INodeType {
             res.status(200).send(html);
 
             // Start the workflow ONLY on POST (Submission)
-            // For GET (View), we just serve the content and don't start an execution
+            // For GET (View), we serve the content.
+            // Note: n8n requires valid workflowData to complete the execution log successfully.
             return {
-                workflowData: undefined,
+                workflowData: [
+                    [{
+                        json: {
+                            message: "Form rendered successfully",
+                            timestamp: new Date().toISOString()
+                        }
+                    }]
+                ],
                 noWebhookResponse: true,
             };
         }
