@@ -353,12 +353,37 @@ class FormUltimate {
         }
         if (req.method === 'POST') {
             const binaryData = {};
-            const bodyData = JSON.parse(JSON.stringify(req.body || {}));
+            const formData = JSON.parse(JSON.stringify(req.body || {}));
+            const filesData = {};
             if (req.files) {
                 const files = req.files;
                 Object.keys(files).forEach(key => {
                     const fileOrList = files[key];
                     const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
+                    const fileInfos = fileList.map((file) => {
+                        let mtime = new Date().toISOString();
+                        try {
+                            if (file.path) {
+                                const stats = fs.statSync(file.path);
+                                mtime = stats.mtime.toISOString();
+                            }
+                        }
+                        catch (e) { }
+                        return {
+                            size: file.size,
+                            filepath: file.path,
+                            newFilename: file.filename,
+                            mimetype: file.mimetype,
+                            mtime: mtime,
+                            originalFilename: file.originalname
+                        };
+                    });
+                    if (fileList.length === 1) {
+                        filesData[key] = fileInfos[0];
+                    }
+                    else {
+                        filesData[key] = fileInfos;
+                    }
                     fileList.forEach((file, index) => {
                         let binaryKey = key;
                         if (fileList.length > 1) {
@@ -420,7 +445,8 @@ class FormUltimate {
                     [
                         {
                             json: {
-                                ...bodyData,
+                                data: formData,
+                                files: filesData,
                                 submittedAt: new Date().toISOString(),
                             },
                             binary: Object.keys(binaryData).length ? binaryData : undefined,

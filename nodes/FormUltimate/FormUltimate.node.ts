@@ -371,10 +371,11 @@ export class FormUltimate implements INodeType {
         // Handle POST Request (Form Submission)
         if (req.method === 'POST') {
             const binaryData: IBinaryKeyData = {};
-            // Ensure bodyData is a plain object to avoid prototype issues
-            const bodyData = JSON.parse(JSON.stringify(req.body || {})) as IDataObject;
+            // 1. DATA: Text fields from body
+            const formData = JSON.parse(JSON.stringify(req.body || {})) as IDataObject;
+            const filesData: IDataObject = {};
 
-            // Map Files to Binary Data
+            // 2. FILES: Process files and build metadata
             if ((req as any).files) {
                 const files = (req as any).files;
 
@@ -382,6 +383,33 @@ export class FormUltimate implements INodeType {
                     const fileOrList = files[key];
                     const fileList = Array.isArray(fileOrList) ? fileOrList : [fileOrList];
 
+                    // Map file metadata for JSON output
+                    const fileInfos = fileList.map((file: any) => {
+                        let mtime = new Date().toISOString();
+                        try {
+                            if (file.path) {
+                                const stats = fs.statSync(file.path);
+                                mtime = stats.mtime.toISOString();
+                            }
+                        } catch (e) { }
+
+                        return {
+                            size: file.size,
+                            filepath: file.path,
+                            newFilename: file.filename,
+                            mimetype: file.mimetype,
+                            mtime: mtime,
+                            originalFilename: file.originalname
+                        };
+                    });
+
+                    if (fileList.length === 1) {
+                        filesData[key] = fileInfos[0];
+                    } else {
+                        filesData[key] = fileInfos;
+                    }
+
+                    // Map to Binary Data for n8n
                     fileList.forEach((file: any, index: number) => {
                         let binaryKey = key;
                         if (fileList.length > 1) {
@@ -446,12 +474,14 @@ export class FormUltimate implements INodeType {
                 res.status(200).send(responseBody);
             }
 
+            // 3. Construct Final Output
             return {
                 workflowData: [
                     [
                         {
                             json: {
-                                ...bodyData,
+                                data: formData,
+                                files: filesData,
                                 submittedAt: new Date().toISOString(),
                             },
                             binary: Object.keys(binaryData).length ? binaryData : undefined,
