@@ -51,7 +51,7 @@ class FormUltimate {
                     description: 'Add custom CSS to style the form',
                     displayOptions: {
                         show: {
-                            formMode: ['builder'],
+                            formMode: ['standard'],
                         },
                     },
                 },
@@ -214,6 +214,18 @@ class FormUltimate {
                     displayOptions: {
                         show: {
                             formMode: ['custom'],
+                        },
+                    },
+                },
+                {
+                    displayName: 'Submit Button Text',
+                    name: 'submitButtonText',
+                    type: 'string',
+                    default: 'Submit',
+                    description: 'Text to display on the submit button',
+                    displayOptions: {
+                        show: {
+                            formMode: ['standard'],
                         },
                     },
                 },
@@ -456,15 +468,7 @@ class FormUltimate {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
             return {
-                workflowData: [
-                    [{
-                            json: {
-                                message: "Form rendered",
-                                method: "GET",
-                                timestamp: new Date().toISOString()
-                            }
-                        }]
-                ],
+                workflowData: undefined,
                 noWebhookResponse: true,
             };
         }

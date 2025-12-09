@@ -58,7 +58,7 @@ export class FormUltimate implements INodeType {
                 description: 'Add custom CSS to style the form',
                 displayOptions: {
                     show: {
-                        formMode: ['builder'],
+                        formMode: ['standard'],
                     },
                 },
             },
@@ -224,6 +224,18 @@ export class FormUltimate implements INodeType {
                 displayOptions: {
                     show: {
                         formMode: ['custom'],
+                    },
+                },
+            },
+            {
+                displayName: 'Submit Button Text',
+                name: 'submitButtonText',
+                type: 'string',
+                default: 'Submit',
+                description: 'Text to display on the submit button',
+                displayOptions: {
+                    show: {
+                        formMode: ['standard'],
                     },
                 },
             },
@@ -473,19 +485,12 @@ export class FormUltimate implements INodeType {
             res.setHeader('Content-Type', 'text/html');
             res.status(200).send(html);
 
-            // We MUST return data to start the workflow, otherwise n8n throws "Workflow could not be started"
-            // if it expects an execution. Even if we handled the response, the Trigger node interface usually expects to trigger.
-            // Users can use an IF node to filter method === 'GET' if they don't want the workflow to continue.
+            // Start the workflow ONLY on POST (Submission)
+            // For GET (View), we just serve the content and don't start an execution
+            // We set noWebhookResponse: true so n8n doesn't try to send anything.
+            // We set workflowData: undefined so n8n doesn't try to save an execution.
             return {
-                workflowData: [
-                    [{
-                        json: {
-                            message: "Form rendered",
-                            method: "GET",
-                            timestamp: new Date().toISOString()
-                        }
-                    }]
-                ],
+                workflowData: undefined,
                 noWebhookResponse: true,
             };
         }
