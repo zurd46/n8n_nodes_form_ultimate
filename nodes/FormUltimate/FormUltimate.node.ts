@@ -328,6 +328,21 @@ export class FormUltimate implements INodeType {
                     } else if (field.type === 'file') {
                         const multiple = field.multiple ? 'multiple' : '';
                         html += `<input type="file" id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${multiple}>`;
+                    } else if (field.type === 'select') {
+                        html += `<select id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''}>`;
+                        const options = (field.options as IDataObject)?.option as IDataObject[] || [];
+                        html += options.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('');
+                        html += `</select>`;
+                    } else if (field.type === 'radio') {
+                        const options = (field.options as IDataObject)?.option as IDataObject[] || [];
+                        html += `<div class="radio-group" style="display: flex; flex-direction: column; gap: 8px;">`;
+                        html += options.map((opt, idx) => `
+                        <div class="radio-option" style="display: flex; align-items: center; gap: 8px;">
+                            <input type="radio" id="${field.name}_${idx}" name="${field.name}" value="${opt.value}" ${field.required && idx === 0 ? 'required' : ''} style="width: auto; margin: 0;">
+                            <label for="${field.name}_${idx}" style="display:inline;font-weight:normal;margin:0;">${opt.label}</label>
+                        </div>
+                        `).join('');
+                        html += `</div>`;
                     } else {
                         html += `<input type="${field.type}" id="${field.name}" name="${field.name}" ${field.required ? 'required' : ''} ${placeholder}>`;
                     }
