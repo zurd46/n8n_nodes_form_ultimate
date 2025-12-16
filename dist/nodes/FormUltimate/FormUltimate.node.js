@@ -22,12 +22,14 @@ class FormUltimate {
                     httpMethod: 'POST',
                     responseMode: 'onReceived',
                     path: '={{$parameter["path"]}}',
+                    isFullPath: true,
                 },
                 {
                     name: 'default',
                     httpMethod: 'GET',
                     responseMode: 'onReceived',
                     path: '={{$parameter["path"]}}',
+                    isFullPath: true,
                 },
             ],
             properties: [
@@ -92,6 +94,7 @@ class FormUltimate {
                     type: 'fixedCollection',
                     typeOptions: {
                         multipleValues: true,
+                        sortable: true,
                     },
                     displayOptions: {
                         show: {
