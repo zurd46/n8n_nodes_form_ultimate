@@ -487,10 +487,25 @@ export class FormUltimate implements INodeType {
                 typeOptions: {
                     rows: 8,
                 },
-                default: `1. Bei einer Support-Anfrage muss das Problem konkret beschrieben sein
-2. Vage Beschreibungen wie "funktioniert nicht", "geht nicht" sind NICHT erlaubt
-3. Es muss mindestens ein System, Tool, Gerät oder Fehlermeldung genannt werden
-4. Vor- und Nachname müssen vollständig angegeben sein (nicht nur Initialen)`,
+                default: `SUPPORT-FORMULAR VALIDIERUNG:
+
+1. ALLGEMEIN:
+   - Vage Beschreibungen wie "funktioniert nicht", "geht nicht", "Problem mit..." ohne Details sind NICHT erlaubt
+   - Es muss konkret beschrieben sein WAS nicht funktioniert und WO das Problem auftritt
+
+2. BEI TECHNISCHEN PROBLEMEN:
+   - System/Tool/Gerät muss genannt werden
+   - Fehlermeldung (falls vorhanden) muss angegeben werden
+   - Betroffene URL oder Anwendung muss genannt werden
+
+3. BEI NEUER E-MAIL ANFRAGE:
+   - Vollständiger Vorname UND Nachname der Person muss in der Beschreibung stehen
+   - Gewünschte E-Mail-Adresse oder Format muss angegeben werden
+
+4. BEI BERECHTIGUNGEN/ZUGÄNGEN:
+   - Name der Person für die der Zugang ist
+   - Welches System/Tool/Ordner betroffen ist
+   - Welche Berechtigung genau benötigt wird`,
                 displayOptions: {
                     show: {
                         enableAiValidation: [true],
@@ -502,8 +517,8 @@ export class FormUltimate implements INodeType {
                 displayName: 'Fields to Validate',
                 name: 'fieldsToValidate',
                 type: 'string',
-                default: '',
-                placeholder: 'vorname, nachname, problem (empty = all fields)',
+                default: 'problem',
+                placeholder: 'problem, beschreibung (empty = all fields)',
                 displayOptions: {
                     show: {
                         enableAiValidation: [true],
@@ -867,6 +882,8 @@ export class FormUltimate implements INodeType {
             // ═══════════════════════════════════════════════════════════
             const enableAiValidation = this.getNodeParameter('enableAiValidation', false) as boolean;
 
+            console.log('🔍 AI Validation enabled:', enableAiValidation);
+
             if (enableAiValidation) {
                 const apiKey = this.getNodeParameter('openAiApiKey', '') as string;
                 const model = this.getNodeParameter('openAiModel', 'gpt-4o-mini') as string;
@@ -874,13 +891,19 @@ export class FormUltimate implements INodeType {
                 const fieldsToValidateStr = this.getNodeParameter('fieldsToValidate', '') as string;
                 const errorHeader = this.getNodeParameter('validationErrorHeader', 'Bitte korrigiere folgende Fehler:') as string;
 
+                console.log('🔑 API Key present:', !!apiKey);
+                console.log('📋 Rules present:', !!rules);
+                console.log('📝 Form data:', JSON.stringify(formData));
+
                 const fieldsToValidate = fieldsToValidateStr
                     .split(',')
                     .map(f => f.trim())
                     .filter(f => f.length > 0);
 
                 if (apiKey && rules) {
+                    console.log('🚀 Calling OpenAI for validation...');
                     const validationResult = await validateWithOpenAI(apiKey, model, rules, formData, fieldsToValidate);
+                    console.log('✅ Validation result:', JSON.stringify(validationResult));
 
                     if (!validationResult.valid && validationResult.errors.length > 0) {
                         // VALIDATION FAILED - Re-render form with errors
@@ -889,10 +912,13 @@ export class FormUltimate implements INodeType {
                         // Build error box HTML
                         const errorBoxHtml = `
                             <div class="validation-errors">
-                                <div class="error-icon">
-                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                                    </svg>
+                                <div class="error-header">
+                                    <div class="error-icon">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="ai-badge">AI Qualitätscheck</span>
                                 </div>
                                 <h3>${escapeHtml(errorHeader)}</h3>
                                 <ul>
@@ -1009,6 +1035,12 @@ export class FormUltimate implements INodeType {
             padding: 1rem 1.25rem;
             margin-bottom: 1.5rem;
         }
+        .validation-errors .error-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
         .validation-errors .error-icon {
             display: inline-flex;
             align-items: center;
@@ -1016,11 +1048,20 @@ export class FormUltimate implements INodeType {
             width: 24px;
             height: 24px;
             color: var(--error-text);
-            margin-bottom: 0.5rem;
         }
         .validation-errors .error-icon svg {
             width: 24px;
             height: 24px;
+        }
+        .validation-errors .ai-badge {
+            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .validation-errors h3 {
             color: var(--error-text);
