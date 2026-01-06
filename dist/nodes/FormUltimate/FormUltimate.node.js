@@ -2,6 +2,108 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FormUltimate = void 0;
 const fs = require("fs");
+const https = require("https");
+function escapeHtml(text) {
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;',
+    };
+    return String(text).replace(/[&<>"']/g, m => map[m]);
+}
+async function validateWithOpenAI(apiKey, model, rules, formData, fieldsToValidate) {
+    let dataToValidate = formData;
+    if (fieldsToValidate.length > 0) {
+        dataToValidate = {};
+        for (const field of fieldsToValidate) {
+            if (formData[field] !== undefined) {
+                dataToValidate[field] = formData[field];
+            }
+        }
+    }
+    const systemPrompt = `Du bist ein Formular-Validierungs-Assistent.
+
+REGELN ZUM PRÜFEN:
+${rules}
+
+AUFGABE:
+Prüfe die übermittelten Formulardaten gegen diese Regeln.
+
+ANTWORTE NUR MIT JSON (kein Markdown, keine Erklärungen):
+{
+  "valid": true oder false,
+  "errors": ["Fehler 1", "Fehler 2"]
+}
+
+Wenn alles korrekt ist: {"valid": true, "errors": []}
+Wenn Fehler gefunden: {"valid": false, "errors": ["Beschreibung des Fehlers 1", "..."]}`;
+    const userMessage = `FORMULARDATEN:\n${JSON.stringify(dataToValidate, null, 2)}`;
+    const requestBody = JSON.stringify({
+        model,
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage }
+        ],
+        temperature: 0.1,
+        max_tokens: 500,
+    });
+    return new Promise((resolve) => {
+        const options = {
+            hostname: 'api.openai.com',
+            port: 443,
+            path: '/v1/chat/completions',
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Length': Buffer.byteLength(requestBody),
+            },
+            timeout: 30000,
+        };
+        const req = https.request(options, (res) => {
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+                var _a, _b, _c;
+                try {
+                    const response = JSON.parse(data);
+                    if (response.error) {
+                        console.error('OpenAI API Error:', response.error);
+                        resolve({ valid: true, errors: [] });
+                        return;
+                    }
+                    const content = ((_c = (_b = (_a = response.choices) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.message) === null || _c === void 0 ? void 0 : _c.content) || '';
+                    let jsonStr = content.trim();
+                    if (jsonStr.startsWith('```')) {
+                        jsonStr = jsonStr.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+                    }
+                    const result = JSON.parse(jsonStr);
+                    resolve({
+                        valid: Boolean(result.valid),
+                        errors: Array.isArray(result.errors) ? result.errors : [],
+                    });
+                }
+                catch (e) {
+                    console.error('Failed to parse OpenAI response:', e);
+                    resolve({ valid: true, errors: [] });
+                }
+            });
+        });
+        req.on('error', (e) => {
+            console.error('OpenAI request error:', e);
+            resolve({ valid: true, errors: [] });
+        });
+        req.on('timeout', () => {
+            req.destroy();
+            console.error('OpenAI request timeout');
+            resolve({ valid: true, errors: [] });
+        });
+        req.write(requestBody);
+        req.end();
+    });
+}
 class FormUltimate {
     constructor() {
         this.description = {
@@ -20,7 +122,7 @@ class FormUltimate {
                 {
                     name: 'default',
                     httpMethod: 'POST',
-                    responseMode: 'onReceived',
+                    responseMode: '={{$parameter["responseMode"]}}',
                     path: '={{$parameter["path"]}}',
                     isFullPath: true,
                 },
@@ -233,6 +335,25 @@ class FormUltimate {
                     },
                 },
                 {
+                    displayName: 'Response Mode',
+                    name: 'responseMode',
+                    type: 'options',
+                    options: [
+                        {
+                            name: 'Respond Immediately',
+                            value: 'onReceived',
+                            description: 'Send response right after form submission',
+                        },
+                        {
+                            name: 'Respond Later (Use with Form Ultimate Response)',
+                            value: 'lastNode',
+                            description: 'Let a later node in the workflow send the response (for AI validation)',
+                        },
+                    ],
+                    default: 'onReceived',
+                    description: 'When to send the HTTP response to the user',
+                },
+                {
                     displayName: 'After Submission',
                     name: 'responseType',
                     type: 'options',
@@ -248,6 +369,11 @@ class FormUltimate {
                     ],
                     default: 'message',
                     description: 'What to do after the user submits the form',
+                    displayOptions: {
+                        show: {
+                            responseMode: ['onReceived'],
+                        },
+                    },
                 },
                 {
                     displayName: 'Success Message',
@@ -260,6 +386,7 @@ class FormUltimate {
                     default: '<h3>Form Submitted Successfully!</h3><p>Thank you.</p>',
                     displayOptions: {
                         show: {
+                            responseMode: ['onReceived'],
                             responseType: ['message'],
                         },
                     },
@@ -272,7 +399,94 @@ class FormUltimate {
                     placeholder: 'https://google.com',
                     displayOptions: {
                         show: {
+                            responseMode: ['onReceived'],
                             responseType: ['redirect'],
+                        },
+                    },
+                },
+                {
+                    displayName: '══════ AI Validation ══════',
+                    name: 'aiValidationHeader',
+                    type: 'notice',
+                    default: '',
+                },
+                {
+                    displayName: 'Enable AI Validation',
+                    name: 'enableAiValidation',
+                    type: 'boolean',
+                    default: false,
+                    description: 'Validate form input with OpenAI before accepting submission',
+                },
+                {
+                    displayName: 'OpenAI API Key',
+                    name: 'openAiApiKey',
+                    type: 'string',
+                    typeOptions: {
+                        password: true,
+                    },
+                    default: '',
+                    displayOptions: {
+                        show: {
+                            enableAiValidation: [true],
+                        },
+                    },
+                    description: 'Your OpenAI API key',
+                },
+                {
+                    displayName: 'OpenAI Model',
+                    name: 'openAiModel',
+                    type: 'options',
+                    options: [
+                        { name: 'GPT-4o Mini (Fast & Cheap)', value: 'gpt-4o-mini' },
+                        { name: 'GPT-4o (Best Quality)', value: 'gpt-4o' },
+                        { name: 'GPT-3.5 Turbo', value: 'gpt-3.5-turbo' },
+                    ],
+                    default: 'gpt-4o-mini',
+                    displayOptions: {
+                        show: {
+                            enableAiValidation: [true],
+                        },
+                    },
+                },
+                {
+                    displayName: 'Validation Rules',
+                    name: 'validationRules',
+                    type: 'string',
+                    typeOptions: {
+                        rows: 8,
+                    },
+                    default: `1. Bei einer Support-Anfrage muss das Problem konkret beschrieben sein
+2. Vage Beschreibungen wie "funktioniert nicht", "geht nicht" sind NICHT erlaubt
+3. Es muss mindestens ein System, Tool, Gerät oder Fehlermeldung genannt werden
+4. Vor- und Nachname müssen vollständig angegeben sein (nicht nur Initialen)`,
+                    displayOptions: {
+                        show: {
+                            enableAiValidation: [true],
+                        },
+                    },
+                    description: 'Validation rules in natural language - the AI will check each submission against these rules',
+                },
+                {
+                    displayName: 'Fields to Validate',
+                    name: 'fieldsToValidate',
+                    type: 'string',
+                    default: '',
+                    placeholder: 'vorname, nachname, problem (empty = all fields)',
+                    displayOptions: {
+                        show: {
+                            enableAiValidation: [true],
+                        },
+                    },
+                    description: 'Comma-separated list of field names to validate (leave empty to validate all)',
+                },
+                {
+                    displayName: 'Error Header Text',
+                    name: 'validationErrorHeader',
+                    type: 'string',
+                    default: 'Bitte korrigiere folgende Fehler:',
+                    displayOptions: {
+                        show: {
+                            enableAiValidation: [true],
                         },
                     },
                 },
@@ -280,7 +494,7 @@ class FormUltimate {
         };
     }
     async webhook() {
-        var _a, _b;
+        var _a, _b, _c, _d;
         const req = this.getRequestObject();
         const formMode = this.getNodeParameter('formMode');
         if (req.method === 'GET') {
@@ -560,6 +774,298 @@ class FormUltimate {
                     delete formData[key];
                 }
             });
+            const responseMode = this.getNodeParameter('responseMode');
+            const formFields = this.getNodeParameter('formFields');
+            const fields = formFields.fields || [];
+            const title = this.getNodeParameter('formTitle', 'Form');
+            const desc = this.getNodeParameter('formDescription', '');
+            const customCss = this.getNodeParameter('customCss', '');
+            const submitText = this.getNodeParameter('submitButtonText', 'Submit');
+            const formConfig = {
+                formMode,
+                title,
+                description: desc,
+                fields,
+                customCss,
+                submitButtonText: submitText,
+            };
+            const enableAiValidation = this.getNodeParameter('enableAiValidation', false);
+            if (enableAiValidation) {
+                const apiKey = this.getNodeParameter('openAiApiKey', '');
+                const model = this.getNodeParameter('openAiModel', 'gpt-4o-mini');
+                const rules = this.getNodeParameter('validationRules', '');
+                const fieldsToValidateStr = this.getNodeParameter('fieldsToValidate', '');
+                const errorHeader = this.getNodeParameter('validationErrorHeader', 'Bitte korrigiere folgende Fehler:');
+                const fieldsToValidate = fieldsToValidateStr
+                    .split(',')
+                    .map(f => f.trim())
+                    .filter(f => f.length > 0);
+                if (apiKey && rules) {
+                    const validationResult = await validateWithOpenAI(apiKey, model, rules, formData, fieldsToValidate);
+                    if (!validationResult.valid && validationResult.errors.length > 0) {
+                        const res = this.getResponseObject();
+                        const errorBoxHtml = `
+                            <div class="validation-errors">
+                                <div class="error-icon">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                    </svg>
+                                </div>
+                                <h3>${escapeHtml(errorHeader)}</h3>
+                                <ul>
+                                    ${validationResult.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('')}
+                                </ul>
+                            </div>
+                        `;
+                        let fieldsHtml = '';
+                        for (const field of fields) {
+                            const fieldName = field.name;
+                            const fieldLabel = field.label;
+                            const fieldType = field.type;
+                            const fieldRequired = field.required;
+                            const fieldPlaceholder = field.placeholder || '';
+                            const currentValue = formData[fieldName] || '';
+                            fieldsHtml += `<div class="form-group">`;
+                            fieldsHtml += `<label for="${fieldName}">${fieldLabel}</label>`;
+                            if (fieldType === 'textarea') {
+                                fieldsHtml += `<textarea id="${fieldName}" name="${fieldName}" ${fieldRequired ? 'required' : ''} placeholder="${fieldPlaceholder}">${escapeHtml(currentValue)}</textarea>`;
+                            }
+                            else if (fieldType === 'select') {
+                                const options = ((_c = field.options) === null || _c === void 0 ? void 0 : _c.option) || [];
+                                fieldsHtml += `<select id="${fieldName}" name="${fieldName}" ${fieldRequired ? 'required' : ''}>`;
+                                for (const opt of options) {
+                                    const optValue = (opt.value || '').replace(/"/g, '&quot;');
+                                    const selected = optValue === currentValue ? 'selected' : '';
+                                    fieldsHtml += `<option value="${optValue}" ${selected}>${opt.label}</option>`;
+                                }
+                                fieldsHtml += `</select>`;
+                            }
+                            else if (fieldType === 'radio') {
+                                const options = ((_d = field.options) === null || _d === void 0 ? void 0 : _d.option) || [];
+                                fieldsHtml += `<div class="radio-group">`;
+                                options.forEach((opt, idx) => {
+                                    const optValue = (opt.value || '').replace(/"/g, '&quot;');
+                                    const checked = optValue === currentValue ? 'checked' : '';
+                                    fieldsHtml += `
+                                        <div class="radio-option">
+                                            <input type="radio" id="${fieldName}_${idx}" name="${fieldName}" value="${optValue}" ${checked} ${fieldRequired && idx === 0 ? 'required' : ''}>
+                                            <label for="${fieldName}_${idx}">${opt.label}</label>
+                                        </div>
+                                    `;
+                                });
+                                fieldsHtml += `</div>`;
+                            }
+                            else if (fieldType === 'file') {
+                                const multiple = field.multiple ? 'multiple' : '';
+                                fieldsHtml += `<input type="file" id="${fieldName}" name="${fieldName}" ${fieldRequired ? 'required' : ''} ${multiple}>`;
+                            }
+                            else {
+                                fieldsHtml += `<input type="${fieldType}" id="${fieldName}" name="${fieldName}" value="${escapeHtml(currentValue)}" ${fieldRequired ? 'required' : ''} placeholder="${fieldPlaceholder}">`;
+                            }
+                            fieldsHtml += `</div>`;
+                        }
+                        const errorFormHtml = `<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${title}</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #d1d5db;
+            --input-ring: rgba(37, 99, 235, 0.2);
+            --error-bg: #fef2f2;
+            --error-border: #fecaca;
+            --error-text: #dc2626;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+            width: 100%;
+            max-width: 500px;
+        }
+        h1 {
+            font-size: 1.875rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: #111827;
+            text-align: center;
+        }
+        p.description {
+            color: var(--text-muted);
+            text-align: center;
+            margin-bottom: 2rem;
+            line-height: 1.5;
+        }
+        .validation-errors {
+            background-color: var(--error-bg);
+            border: 1px solid var(--error-border);
+            border-left: 4px solid var(--error-text);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+        .validation-errors .error-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            color: var(--error-text);
+            margin-bottom: 0.5rem;
+        }
+        .validation-errors .error-icon svg {
+            width: 24px;
+            height: 24px;
+        }
+        .validation-errors h3 {
+            color: var(--error-text);
+            margin: 0 0 0.75rem 0;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .validation-errors ul {
+            color: #b91c1c;
+            margin: 0;
+            padding-left: 1.25rem;
+        }
+        .validation-errors li {
+            margin: 0.35rem 0;
+            line-height: 1.4;
+        }
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: #374151;
+        }
+        input[type="text"], input[type="password"], input[type="email"], input[type="number"],
+        input[type="date"], input[type="file"], select, textarea {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            background-color: #fff;
+            box-sizing: border-box;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px var(--input-ring);
+        }
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            cursor: pointer;
+        }
+        .radio-option input[type="radio"] {
+            margin: 0;
+            width: 1.1em;
+            height: 1.1em;
+            accent-color: var(--primary-color);
+            cursor: pointer;
+        }
+        .radio-option label {
+            margin: 0;
+            font-weight: 400;
+            cursor: pointer;
+            display: inline;
+        }
+        button[type="submit"] {
+            width: 100%;
+            padding: 0.875rem;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 1rem;
+        }
+        button[type="submit"]:hover {
+            background-color: var(--primary-hover);
+        }
+        ${customCss}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <form method="POST" enctype="multipart/form-data">
+            <h1>${title}</h1>
+            ${desc ? `<p class="description">${desc}</p>` : ''}
+            ${errorBoxHtml}
+            ${fieldsHtml}
+            <button type="submit">${submitText}</button>
+        </form>
+    </div>
+</body>
+</html>`;
+                        res.setHeader('Content-Type', 'text/html');
+                        res.status(422).send(errorFormHtml);
+                        return {
+                            workflowData: undefined,
+                            noWebhookResponse: true,
+                        };
+                    }
+                }
+            }
+            if (responseMode === 'lastNode') {
+                return {
+                    workflowData: [
+                        [
+                            {
+                                json: {
+                                    data: formData,
+                                    files: filesData,
+                                    formConfig,
+                                    submittedAt: new Date().toISOString(),
+                                },
+                                binary: Object.keys(binaryData).length ? binaryData : undefined,
+                            },
+                        ]
+                    ],
+                };
+            }
             const responseType = this.getNodeParameter('responseType');
             const res = this.getResponseObject();
             if (responseType === 'redirect') {
@@ -568,7 +1074,6 @@ class FormUltimate {
             }
             else {
                 const msg = this.getNodeParameter('responseMessage');
-                const title = this.getNodeParameter('formTitle');
                 const responseBody = `<!DOCTYPE html>
                  <html lang="en">
                  <head>
@@ -576,25 +1081,25 @@ class FormUltimate {
                     <meta charset="utf-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1">
                     <style>
-                        body { 
-                            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; 
-                            background-color: #f3f4f6; 
-                            color: #1f2937; 
-                            display: flex; 
-                            justify-content: center; 
-                            align-items: center; 
-                            min-height: 100vh; 
-                            margin: 0; 
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+                            background-color: #f3f4f6;
+                            color: #1f2937;
+                            display: flex;
+                            justify-content: center;
+                            align-items: center;
+                            min-height: 100vh;
+                            margin: 0;
                             padding: 20px;
                         }
-                        .container { 
-                            background: white; 
-                            padding: 3rem; 
-                            border-radius: 16px; 
-                            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); 
-                            text-align: center; 
-                            max-width: 480px; 
-                            width: 100%; 
+                        .container {
+                            background: white;
+                            padding: 3rem;
+                            border-radius: 16px;
+                            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+                            text-align: center;
+                            max-width: 480px;
+                            width: 100%;
                         }
                         .icon-container {
                             display: inline-flex;
@@ -611,9 +1116,9 @@ class FormUltimate {
                             width: 32px;
                             height: 32px;
                         }
-                        h2 { 
-                            color: #111827; 
-                            margin-top: 0; 
+                        h2 {
+                            color: #111827;
+                            margin-top: 0;
                             margin-bottom: 1rem;
                             font-size: 1.5rem;
                         }
@@ -646,6 +1151,7 @@ class FormUltimate {
                             json: {
                                 data: formData,
                                 files: filesData,
+                                formConfig,
                                 submittedAt: new Date().toISOString(),
                             },
                             binary: Object.keys(binaryData).length ? binaryData : undefined,
