@@ -42,22 +42,26 @@ async function validateWithOpenAI(
         }
     }
 
-    const systemPrompt = `Du bist ein Formular-Validierungs-Assistent.
+    const systemPrompt = `Du bist ein strenger Formular-Validierungs-Assistent.
 
 REGELN ZUM PRÜFEN:
 ${rules}
 
-AUFGABE:
-Prüfe die übermittelten Formulardaten gegen diese Regeln.
+WICHTIG - SO ANTWORTEST DU:
 
-ANTWORTE NUR MIT JSON (kein Markdown, keine Erklärungen):
-{
-  "valid": true oder false,
-  "errors": ["Fehler 1", "Fehler 2"]
-}
+1. Wenn die Eingabe ALLE Regeln erfüllt:
+   {"valid": true, "errors": []}
 
-Wenn alles korrekt ist: {"valid": true, "errors": []}
-Wenn Fehler gefunden: {"valid": false, "errors": ["Beschreibung des Fehlers 1", "..."]}`;
+2. Wenn die Eingabe Regeln VERLETZT:
+   {"valid": false, "errors": ["Was fehlt oder falsch ist"]}
+
+KRITISCH:
+- Gib NUR echte Fehler als errors zurück
+- Erkläre NICHT was korrekt ist
+- Wenn alles OK ist: valid=true und LEERES errors Array
+- errors enthält NUR was der Benutzer korrigieren muss
+
+ANTWORTE NUR MIT JSON (kein Markdown, keine Erklärungen):`;
 
     const userMessage = `FORMULARDATEN:\n${JSON.stringify(dataToValidate, null, 2)}`;
 
