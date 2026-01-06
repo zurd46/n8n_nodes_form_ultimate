@@ -42,26 +42,25 @@ async function validateWithOpenAI(
         }
     }
 
-    const systemPrompt = `Du bist ein strenger Formular-Validierungs-Assistent.
+    const systemPrompt = `Du bist ein Formular-Validierungs-Assistent für Support-Anfragen.
 
-REGELN ZUM PRÜFEN:
+REGELN:
 ${rules}
 
-WICHTIG - SO ANTWORTEST DU:
+ANTWORT-FORMAT (NUR JSON, nichts anderes):
+- Alles OK: {"valid": true, "errors": []}
+- Fehler gefunden: {"valid": false, "errors": ["Fehlerbeschreibung"]}
 
-1. Wenn die Eingabe ALLE Regeln erfüllt:
-   {"valid": true, "errors": []}
+WICHTIG - SEI NICHT ZU STRENG:
+- Wenn eine E-Mail-Adresse im Text steht (z.B. name@domain.ch), gilt das als "E-Mail angegeben"
+- Wenn ein Vor- und Nachname zusammen genannt wird, gilt das als "vollständiger Name"
+- Wenn das Problem klar beschrieben ist mit konkreten Details, ist es VALIDE
+- Nur ablehnen wenn WIRKLICH wichtige Infos fehlen
 
-2. Wenn die Eingabe Regeln VERLETZT:
-   {"valid": false, "errors": ["Was fehlt oder falsch ist"]}
-
-KRITISCH:
-- Gib NUR echte Fehler als errors zurück
-- Erkläre NICHT was korrekt ist
-- Wenn alles OK ist: valid=true und LEERES errors Array
-- errors enthält NUR was der Benutzer korrigieren muss
-
-ANTWORTE NUR MIT JSON (kein Markdown, keine Erklärungen):`;
+NUR ABLEHNEN BEI:
+- Komplett vagen Beschreibungen ohne jegliche Details ("geht nicht", "funktioniert nicht")
+- Fehlende Namen bei Personen-bezogenen Anfragen
+- Keine Angabe welches System/Tool betroffen ist`;
 
     const userMessage = `FORMULARDATEN:\n${JSON.stringify(dataToValidate, null, 2)}`;
 
